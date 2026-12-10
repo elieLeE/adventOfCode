@@ -56,54 +56,125 @@ static void read_map_trees(const char *file_name, gv_t(trees_map) *out)
 		}
 		col++;
 	}
+
 	close_file(&f);
 }
 
-static int get_trees_square_count_in_map(const gv_t(trees_map) *in)
+static int get_trees_square_nb_from_left_corner(const gv_t(trees_map) *in,
+												const tree_t *left_up_corner,
+												int rotation)
+{
+	int count = 0;
+	const gv_t(trees_line) *trees_line;
+
+	trees_line = &in->tab[left_up_corner->x + rotation];
+
+	for (int k = 0; k < trees_line->len; k++) {
+		tree_t tpm;
+		int square_side;
+		const tree_t *right_up_corner = &trees_line->tab[k];
+
+		if (right_up_corner->y <= left_up_corner->y) {
+			continue;
+		}
+
+		square_side = right_up_corner->y - left_up_corner->y;
+
+		/* generate left down corner */
+		tpm.x = left_up_corner->x + square_side;
+
+		if (tpm.x >= in->len) {
+			continue;
+		}
+
+		tpm.y = left_up_corner->y - rotation;
+
+		if (gv_find(&(in->tab[tpm.x]), tpm, GV_DICHOTOMY_SEARCH,
+					cmp_tree_col) < 0)
+		{
+			continue;
+		}
+
+		/* generate right down corner */
+		tpm.x = right_up_corner->x + square_side;
+		if (tpm.x >= in->len) {
+			continue;
+		}
+
+		tpm.y = right_up_corner->y - rotation;
+		if (gv_find(&(in->tab[tpm.x]), tpm, GV_DICHOTOMY_SEARCH,
+					cmp_tree_col) < 0)
+		{
+			continue;
+		}
+		count++;
+	}
+
+	return count;
+}
+
+typedef int (*get_trees_square_nb_from_left_corner_cb)(const gv_t(trees_map) *,
+													   const tree_t *);
+
+static int
+get_trees_square_count_in_map(const gv_t(trees_map) *in,
+							  get_trees_square_nb_from_left_corner_cb cb)
 {
 	int count = 0;
 
 	for (int i = 0; i < in->len - 1; i++) {
 		const gv_t(trees_line) *trees_line = &in->tab[i];
 
-		for (int j = 0; j < trees_line->len - 1; j++) {
+		for (int j = 0; j < trees_line->len; j++) {
 			const tree_t *tree1 = &trees_line->tab[j];
 
-			for (int k = j + 1; k < trees_line->len; k++) {
-				const tree_t *tree2 = &trees_line->tab[k];
-				tree_t tpm;
-				int square_side = tree2->y - tree1->y;
+			count += cb(in, tree1);
 
-				tpm.x = i + square_side;
-
-				if (tpm.x >= in->len) {
-					continue;
-				}
-
-				tpm.y = tree1->y;
-				if (gv_find(&(in->tab[tpm.x]), tpm, GV_DICHOTOMY_SEARCH,
-							  cmp_tree_col) < 0)
-				{
-					continue;
-				}
-
-				tpm.y = tree2->y;
-				if (gv_find(&(in->tab[tpm.x]), tpm, GV_DICHOTOMY_SEARCH,
-							  cmp_tree_col) < 0)
-				{
-					continue;
-				}
-				count++;;
-			}
 		}
 	}
 	
 	return count;
 }
 
+static int
+get_trees_square_nb_from_left_up_corner_pb1(const gv_t(trees_map) *in,
+											const tree_t *left_up_corner)
+{
+	return
+		get_trees_square_nb_from_left_corner(in, left_up_corner, 0);
+}
+
 static void display_pb1_resp(const gv_t(trees_map) *in)
 {
-	printf("pb1: %d\n", get_trees_square_count_in_map(in));
+	get_trees_square_nb_from_left_corner_cb cb =
+		&get_trees_square_nb_from_left_up_corner_pb1;
+
+	printf("pb1: %d\n", get_trees_square_count_in_map(in, cb));
+}
+
+static int
+get_trees_square_nb_from_left_up_corner_pb2(const gv_t(trees_map) *in,
+											const tree_t *left_up_corner)
+{
+	int count = 0;
+
+	for (int rotation = 0;
+		 left_up_corner->y - rotation >= 0 &&
+		 left_up_corner->x + rotation < in->len; rotation++)
+	{
+		count += get_trees_square_nb_from_left_corner(in, left_up_corner,
+													  rotation);
+	}
+
+	return count;
+}
+
+static void display_pb2_resp(const gv_t(trees_map) *in)
+{
+	get_trees_square_nb_from_left_corner_cb cb =
+		&get_trees_square_nb_from_left_up_corner_pb2;
+
+	printf("pb2: %d\n", get_trees_square_count_in_map(in, cb));
 }
 
 int main()
@@ -115,6 +186,7 @@ int main()
 	read_map_trees("input.txt", &trees_map);
 
 	display_pb1_resp(&trees_map);
+	display_pb2_resp(&trees_map);
 
 	gv_wipe(&trees_map, trees_map_wipe);
 
