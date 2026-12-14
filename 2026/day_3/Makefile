@@ -25,7 +25,7 @@ OBJ_PATH = ./obj
 
 all: $(EXEC) cleanSimple
 
-ebug: CFLAGS += -DDDebug -g
+debug: CFLAGS += -DDDebug -g
 debug: LDFLAGS += -DDDebug -g
 debug: $(EXEC)
 
